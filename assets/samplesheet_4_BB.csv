@@ -1,0 +1,5 @@
+sample,fastq,image,grid,roifile,mpp
+N170_S22_Large_HE.ome.tiff,,/projects/varn-lab/RadPath/MCW_BrainBank/HE/N170_S22_Large_HE.ome.tiff,,,0.2
+N221_S11_Large_HE.ome.tiff,,/projects/varn-lab/RadPath/MCW_BrainBank/HE/N221_S11_Large_HE.ome.tiff,,,0.2
+N243_S11_Large_HE.ome.tiff,,/projects/varn-lab/RadPath/MCW_BrainBank/HE/N243_S11_Large_HE.ome.tiff,,,0.2
+N201_S14_Large_Deeper.ome.tiff,,/projects/varn-lab/RadPath/MCW_BrainBank/HE/N201_S14_Large_Deeper.ome.tiff,,,0.2
