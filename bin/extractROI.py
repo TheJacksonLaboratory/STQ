@@ -1,13 +1,8 @@
-import os
-import openslide
 import json
 import tifffile
-from tifffile import TiffFile
+import zarr
 import numpy as np
 import argparse
-
-import PIL.Image
-PIL.Image.MAX_IMAGE_PIXELS = None
 
 if __name__ == '__main__':
 
@@ -22,15 +17,9 @@ if __name__ == '__main__':
 
     fileslide = args.fileslide.replace("\\", "")
     
-    try:
-        slide = openslide.open_slide(fileslide)
-        dims0 = slide.dimensions
-    except Exception as exception:
-        print(exception)
-        # If the slide is too large openslide may fail to read
-        with TiffFile(fileslide) as imgh:
-            dims0 = imgh.pages[0].tags[256].value, imgh.pages[0].tags[257].value
-            print(dims0)
+    with tifffile.TiffFile(fileslide) as imgh:
+        dims0 = imgh.pages[0].tags[256].value, imgh.pages[0].tags[257].value
+        print(dims0)
     
     with open(args.roifile, 'r') as tempfile:
         info = json.load(tempfile)
@@ -50,15 +39,21 @@ if __name__ == '__main__':
     if args.extract=="True":
         print('Extracting ROI image')
         try:
-            img = slide.read_region(location=icoords, level=0, size=size).convert('RGB')
-            tifffile.imwrite(args.outfile, np.array(img), bigtiff=True)
-            img.close()
-        except Exception as exception:
-            print(exception)
-            # If the slide is too large openslide may fail to read
-            img = tifffile.imread(fileslide)[icoords[1]:icoords[1]+size[1],icoords[0]:icoords[0]+size[0],:]
-            tifffile.imwrite(args.outfile, img, bigtiff=True)
-            del img
+            with tifffile.TiffFile(fileslide) as tif:
+                store = tif.aszarr(key=0)
+                z = zarr.open(store, mode='r')
+                if z.shape[0] <= 4:
+                    img = z[:, icoords[1]:icoords[1]+size[1],icoords[0]:icoords[0]+size[0]]
+                    img = np.moveaxis(img, 0, -1)
+                else:
+                    img = z[icoords[1]:icoords[1]+size[1],icoords[0]:icoords[0]+size[0],:]
+        except Exception as e:
+            print(e)
+            img = tifffile.imread(fileslide)
+            if img.shape[0] <= 4:
+                img = np.moveaxis(img, 0, -1)
+            img = img[icoords[1]:icoords[1]+size[1],icoords[0]:icoords[0]+size[0],:]
+        tifffile.imwrite(args.outfile, img, bigtiff=True)
 
     exit(0)
     

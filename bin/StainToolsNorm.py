@@ -18,14 +18,9 @@ def get_concentrations(I, stain_matrix, regularizer=0.01):
     return np.linalg.lstsq(stain_matrix.T, OD.T, rcond=None)[0].T.clip(min=0)
     
 def convert_RGB_to_OD(I):
-    mask = (I == 0)
-    I[mask] = 1
-    return np.maximum(-1 * np.log(I / 255), 1e-6)
-    
-def convert_OD_to_RGB(OD):
-    assert OD.min() >= 0, "Negative optical density."
-    OD = np.maximum(OD, 1e-6)
-    return (255 * np.exp(-1 * OD)).astype(np.uint8)
+    I = I.astype(np.float64)
+    I[I == 0] = 1
+    return np.maximum(-np.log(I / 255), 1e-6)
 
 class StainNormalizer(staintools.StainNormalizer):
 
@@ -45,14 +40,28 @@ class StainNormalizer(staintools.StainNormalizer):
         maxC_source = np.percentile(source_concentrations, 99, axis=0).reshape((1, 2))
         return stain_matrix_source, maxC_source
 
-    def transform(self, I, stain_matrix_source, maxC_source):
-        source_concentrations = get_concentrations(I, np.array(stain_matrix_source))        
-        source_concentrations *= self.maxC_target / maxC_source
-        tmp = np.dot(source_concentrations, self.stain_matrix_target)
-        np.multiply(tmp, -1, out=tmp)
-        np.exp(tmp, out=tmp)
-        np.multiply(tmp, 255, out=tmp)
-        return tmp.reshape(I.shape).astype(np.uint8)
+    def transform(self, I, stain_matrix_source, maxC_source, clip=True,
+                clip_lo=(0.5, 1.0), clip_hi=(1.5, 1.5)):
+        HE_s = np.array(stain_matrix_source)
+        C = get_concentrations(I, HE_s)
+        OD = convert_RGB_to_OD(I).reshape(-1, 3)
+        residual = OD - C @ HE_s
+        ratio = self.maxC_target / maxC_source
+        if clip:
+            ratio = np.clip(ratio, clip_lo, clip_hi)
+        C = C * ratio
+        OD_new = C @ self.stain_matrix_target + residual
+        out = 255 * np.exp(-OD_new)
+        return np.clip(np.rint(out), 0, 255).astype(np.uint8).reshape(I.shape)
+
+    # def transform(self, I, stain_matrix_source, maxC_source):
+    #     source_concentrations = get_concentrations(I, np.array(stain_matrix_source))        
+    #     source_concentrations *= self.maxC_target / maxC_source
+    #     tmp = np.dot(source_concentrations, self.stain_matrix_target)
+    #     np.multiply(tmp, -1, out=tmp)
+    #     np.exp(tmp, out=tmp)
+    #     np.multiply(tmp, 255, out=tmp)
+    #     return tmp.reshape(I.shape).astype(np.uint8)
 
 if __name__ == '__main__':
 

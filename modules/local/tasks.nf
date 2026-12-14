@@ -133,7 +133,7 @@ process STAIN_NORMALIZATION {
     script:    
     """
     [ ! -d "output_images" ] && mkdir "output_images"
-    
+    echo two
     python -u "${projectDir}/bin/StainToolsNorm.py" \
     --referenceImagePath "${params.stain_reference_image}" \
     --inputImagePath "outfile.tiff" \
@@ -269,7 +269,7 @@ process MAKE_TINY_THUMB {
     
     import tifffile
     img = tifffile.imread("${image}")
-    tifffile.imwrite("thumbnail.jpeg", img, compression=('jpeg', 85), bigtiff=False)
+    tifffile.imwrite("thumbnail.jpeg", img, compression="jpeg", compressionargs={"level": 85}, bigtiff=False)
     """
 }
 

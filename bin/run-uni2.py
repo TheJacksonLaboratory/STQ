@@ -1,3 +1,4 @@
+import os
 import argparse
 import pandas as pd
 import numpy as np
@@ -55,12 +56,16 @@ if __name__ == '__main__':
                         help="""Factor for subtiling subtiling""")                        
     parser.add_argument('--subcoords-list', dest='subcoords', action='store',
                         required=True,
-                        help="""Subtiling coordinates""")    
+                        help="""Subtiling coordinates""")
+    parser.add_argument('--cuda-visible-devices', dest='cuda_visible_devices', action='store', default="", required=False,
+                        help="""List of GPUs to use.""")
 
     args = parser.parse_args()
     expansion = float(args.expansion)
     downsample = args.downsample=='true'
     subtiling = args.subtiling=='true'
+
+    os.environ["CUDA_VISIBLE_DEVICES"] = args.cuda_visible_devices
 
     subcoordsf = int(args.subcoordsf)
     subcoords = json.loads(args.subcoords)
@@ -133,11 +138,17 @@ if __name__ == '__main__':
                             act_layer=torch.nn.SiLU, 
                             reg_tokens=8, 
                             dynamic_img_size=True)
-    model.load_state_dict(torch.load(args.modelPath, map_location="cpu"), strict=True)
+    if torch.cuda.is_available():
+        model = model.cuda()
+        destination = "cuda"
+    else:
+        destination = "cpu"
+    
+    model.load_state_dict(torch.load(args.modelPath, map_location=destination), strict=True)
     model.eval()
 
     num_images = len(pos)
-    batch_size = int(6*10**7 / (float(args.expansion) * float(args.expansion) * num_cols * num_rows))
+    batch_size = int(10**8 / (float(args.expansion) * float(args.expansion) * num_cols * num_rows))
     if subtiling:
         batch_size = int(batch_size / 5)
     num_batches = int(np.ceil(num_images / batch_size))
@@ -190,6 +201,10 @@ if __name__ == '__main__':
 
         if len(images)>0:
             images = torch.cat([normalizer(PIL.Image.fromarray(image))[None, :, :, :] for image in images], 0)
+            
+            if destination=='cuda':
+                images = images.to(destination, non_blocking=True)
+
             with torch.inference_mode():
                 temp_features = model(images).cpu().numpy()
 
